@@ -128,6 +128,3 @@ Correlations (Spearman): dist and total\_freight 0.59, dist and total\_price 0.1
 Increasing recall from 30% to 50% produces additional alerts with 14.35% marginal precision, above the 8.3% baseline, while increasing recall from 50% to 70% yields only 8.05% below the baseline. A 50% recall floor therefore offers a reasonable balance between detecting late deliveries and avoiding costly false alerts, subject to the business's tolerance for missed late deliveries and alert-inspection
 
 
-
-
-
