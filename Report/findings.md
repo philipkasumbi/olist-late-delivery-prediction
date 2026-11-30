@@ -29,7 +29,7 @@ Because wrong flags cost money, the evaluation target is the **best precision su
 
 **Unit of analysis.** One order.
 
-**Target.** `is\_late` is 1 if the arrival day is later than the promised day, and 0 otherwise. An arrival on the promised day counts as on time, because the customer was promised a date, not a time.
+**Target.** `is_late` is 1 if the arrival day is later than the promised day, and 0 otherwise. An arrival on the promised day counts as on time, because the customer was promised a date, not a time.
 
 **Scope.** 96,470 orders have a labelable outcome: delivered orders with a recorded arrival date. The other 2,971 were excluded and every count was reconciled:
 
@@ -44,14 +44,14 @@ Because wrong flags cost money, the evaluation target is the **best precision su
 
 |Feature|Description|
 |-|-|
-|`promised\_days`|Promised delivery date minus purchase date, in days|
-|`n\_items`|Number of items in the order|
-|`n\_sellers`|Number of distinct sellers in the order|
-|`total\_freight`|Sum of freight charges|
-|`total\_price`|Sum of item prices|
-|`total\_weight\_g`|Sum of product weights (NaN when any weight is missing or zero; 22 orders)|
+|`promised_days`|Promised delivery date minus purchase date, in days|
+|`n_items`|Number of items in the order|
+|`n_sellers`|Number of distinct sellers in the order|
+|`total_freight`|Sum of freight charges|
+|`total_price`|Sum of item prices|
+|`total_weight_g`|Sum of product weights (NaN when any weight is missing or zero; 22 orders)|
 |`dist`|Farthest seller-to-customer straight-line distance in km, from zip-code coordinates (NaN for 480 orders); called `dist` in the notebooks|
-|`weight\_missing`|True when any item in the order has an unknown weight|
+|`weight_missing`|True when any item in the order has an unknown weight|
 
 Columns that only exist after purchase (approval time, carrier date, delivery date, order status) were excluded because they would leak the outcome.
 
@@ -87,7 +87,7 @@ These are associations, not causes. The exploration used all 96,470 labelable or
 |5|2.518|2.571|
 |**Mean**|**1.716**|**1.740**|
 
-The boosting model used `max\_depth=3`, `learning\_rate=0.05`, `min\_samples\_leaf=20`, `early\_stopping=False` and `random\_state=42`. The unregularized default scored 1.59.
+The boosting model used `max_depth=3`, `learning_rate=0.05`, `min_samples_leaf=20`, `early_stopping=False` and `random_state=42`. The unregularized default scored 1.59.
 
 **Model comparison.** The mean paired difference (boosting minus logistic regression) was +0.024, with a sample standard deviation of about 0.140 and a standard error of about 0.062. The gap is well inside two standard errors (about 0.125), so the models are tied. Gradient boosting was carried forward because of its later-fold performance and its ability to capture non-linear patterns such as the promised-days shape. In the logistic regression, distance had the largest positive standardized coefficient (+0.469) and promised days the largest negative one (-0.457). These describe associations within the fitted model and are not causal effects.
 
