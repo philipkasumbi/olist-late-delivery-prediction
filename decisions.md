@@ -1,9 +1,9 @@
 # Decision Log: Olist Late-Delivery Project
 
 Data: Olist Brazilian E-Commerce Public Dataset (Kaggle), CC BY-NC-SA 4.0. Credit: Olist.
-Table: `olist\\\_dataset.csv`, 99,441 rows, one row per `order\\\_id`.
+Table: `olist\_dataset.csv`, 99,441 rows, one row per `order\_id`.
 
-## 1\. Problem scope 
+## 1\. Problem scope
 
 * Prediction moment: at the time of purchase
 * Target: order arrives late (actual arrival date later than the promised date)
@@ -34,7 +34,7 @@ Table: `olist\\\_dataset.csv`, 99,441 rows, one row per `order\\\_id`.
 
 ## 2\. Which orders get a label
 
-An order can only be labeled late or on time if both dates exist: the actual arrival (`order\\\_delivered\\\_customer\\\_date`) and the promise (`order\\\_estimated\\\_delivery\\\_date`).
+An order can only be labeled late or on time if both dates exist: the actual arrival (`order\_delivered\_customer\_date`) and the promise (`order\_estimated\_delivery\_date`).
 
 |Status|Count|Action|Reason type|Note|
 |-|-|-|-|-|
@@ -76,7 +76,7 @@ An order can only be labeled late or on time if both dates exist: the actual arr
 |Preprocessing|Median imputation and scaling inside the pipeline|Anything learned from data is learned from the training part of each fold only.|
 |Validation metric|Average precision divided by the late rate of the same fold|A model with no skill scores 1 on this ratio, so folds with very different late rates are comparable.|
 |Models compared|Logistic regression (mean ratio 1.716) and regularized HistGradientBoosting (1.740)|The gap (+0.024, standard error about 0.062) is within noise, so the models are tied.|
-|Model carried forward|HistGradientBoosting (`max\\\\\\\_depth=3`, `learning\\\\\\\_rate=0.05`, `min\\\\\\\_samples\\\\\\\_leaf=20`, `early\\\\\\\_stopping=False`, `random\\\\\\\_state=42`)|Better in the later folds and able to capture non-linear patterns. This is a practical choice, not a proven win.|
+|Model carried forward|HistGradientBoosting (`max\_depth=3`, `learning\_rate=0.05`, `min\_samples\_leaf=20`, `early\_stopping=False`, `random\_state=42`)|Better in the later folds and able to capture non-linear patterns. This is a practical choice, not a proven win.|
 |Operating point|Proposed 50% recall floor, threshold 0.05844|Marginal precision was 14.35% for the 30% to 50% slice (above the 8.3% no-skill level) and 8.05% for the 50% to 70% slice (below it). To be confirmed with the business.|
 
 

@@ -9,7 +9,7 @@ Predicting, at the moment of purchase, which Olist marketplace orders will arriv
 * The alert threshold chosen in validation **did not transfer**: it flagged 67% of test orders with 3.9% precision (the test late rate is 3.6%). The model is **not ready for deployment**.
 * A likely cause is a shift in the inputs: orders promised in under 10 days went from 0.5% of training orders to 12.4% of test orders.
 
-Full write-up: [`reports/findings.md`](reports/findings.md). Every scoping and feature decision is recorded in [`decisions.md`](decisions.md).
+Full write-up: [`Report/findings.md`](Report/findings.md). Every scoping and feature decision is recorded in [`decisions.md`](decisions.md).
 
 ## The problem
 
@@ -25,10 +25,10 @@ When the model flags an order as likely late, the business upgrades it to expedi
 notebooks/
   01\_data\_exploration.ipynb   scope, label, feature building, exploratory analysis
   02\_modelling.ipynb          split, baseline, models, validation, threshold, test
-reports/
+Report/
   findings.md                 final report
-  experiment\_log.md           detailed experiment record
-decisions.md                  decision log (scope, features, limitations)
+experiment\_log.md           detailed experiment record
+decisions.md                decision log (scope, features, limitations)
 requirements.txt
 data/                         not tracked (see below)
 ```
