@@ -10,7 +10,8 @@
 * Two models were compared with five time-ordered validation folds: logistic regression and a regularized gradient-boosting model. They were statistically tied (mean AP-to-late-rate ratio 1.716 against 1.740).
 * On the locked test set the gradient-boosting model had an average precision (AP) of 0.0545, about **1.5 times** the no-skill level of 0.0361. The ranking carries modest information.
 * At the validation threshold, however, the model flagged **67%** of test orders and reached only **3.9% precision** against a test late rate of 3.6%. A fixed probability threshold did not transfer.
-* A likely contributor is a shift in the inputs: orders promised in under 10 days rose from 0.5% of training orders to 12.4% of test orders, and the model had seen almost none of them.
+* A plausible contributor is a shift in the inputs: orders promised in 3 to 10 days rose from 1.3% of training orders to 15.6% of test orders, and these orders had the highest late rate in the test period (11.6%).
+* An error analysis showed that the model misses late orders most often when the promised time is short: the 3-to-10-day group holds half of all late test orders but 74% of the missed ones.
 
 **Recommendation.** Do not deploy. The next steps are better features, recalibration on recent data, and choosing the alert level by a flag budget (for example, the top X% of orders by risk) instead of a fixed probability.
 
@@ -29,7 +30,7 @@ Because wrong flags cost money, the evaluation target is the **best precision su
 
 **Unit of analysis.** One order.
 
-**Target.** `is_late` is 1 if the arrival day is later than the promised day, and 0 otherwise. An arrival on the promised day counts as on time, because the customer was promised a date, not a time.
+**Target.** `is\_late` is 1 if the arrival day is later than the promised day, and 0 otherwise. An arrival on the promised day counts as on time, because the customer was promised a date, not a time.
 
 **Scope.** 96,470 orders have a labelable outcome: delivered orders with a recorded arrival date. The other 2,971 were excluded and every count was reconciled:
 
@@ -44,14 +45,14 @@ Because wrong flags cost money, the evaluation target is the **best precision su
 
 |Feature|Description|
 |-|-|
-|`promised_days`|Promised delivery date minus purchase date, in days|
-|`n_items`|Number of items in the order|
-|`n_sellers`|Number of distinct sellers in the order|
-|`total_freight`|Sum of freight charges|
-|`total_price`|Sum of item prices|
-|`total_weight_g`|Sum of product weights (NaN when any weight is missing or zero; 22 orders)|
+|`promised\_days`|Promised delivery date minus purchase date, in days|
+|`n\_items`|Number of items in the order|
+|`n\_sellers`|Number of distinct sellers in the order|
+|`total\_freight`|Sum of freight charges|
+|`total\_price`|Sum of item prices|
+|`total\_weight\_g`|Sum of product weights (NaN when any weight is missing or zero; 22 orders)|
 |`dist`|Farthest seller-to-customer straight-line distance in km, from zip-code coordinates (NaN for 480 orders); called `dist` in the notebooks|
-|`weight_missing`|True when any item in the order has an unknown weight|
+|`weight\_missing`|True when any item in the order has an unknown weight|
 
 Columns that only exist after purchase (approval time, carrier date, delivery date, order status) were excluded because they would leak the outcome.
 
@@ -87,7 +88,7 @@ These are associations, not causes. The exploration used all 96,470 labelable or
 |5|2.518|2.571|
 |**Mean**|**1.716**|**1.740**|
 
-The boosting model used `max_depth=3`, `learning_rate=0.05`, `min_samples_leaf=20`, `early_stopping=False` and `random_state=42`. The unregularized default scored 1.59.
+The boosting model used `max\_depth=3`, `learning\_rate=0.05`, `min\_samples\_leaf=20`, `early\_stopping=False` and `random\_state=42`. The unregularized default scored 1.59.
 
 **Model comparison.** The mean paired difference (boosting minus logistic regression) was +0.024, with a sample standard deviation of about 0.140 and a standard error of about 0.062. The gap is well inside two standard errors (about 0.125), so the models are tied. Gradient boosting was carried forward because of its later-fold performance and its ability to capture non-linear patterns such as the promised-days shape. In the logistic regression, distance had the largest positive standardized coefficient (+0.469) and promised days the largest negative one (-0.457). These describe associations within the fitted model and are not causal effects.
 
@@ -140,7 +141,107 @@ This analysis is descriptive. It points to the shift but does not prove it is th
 
 **Post-hoc diagnostic.** Flagging the top 31% of test orders by risk (5,772 orders, matching the validation flag rate) gave 4.18% precision and 35.9% recall. It is a diagnostic only and was not used to replace the threshold. It shows that even a matched alert volume delivered little lift over the 3.6% base rate.
 
-## 8\. Limitations
+
+
+## 8\. Error analysis
+
+Error analysis was run on the held-out test set to investigate the characteristics of the orders the final model got wrong. It was performed after model selection and threshold selection, so it is a post-hoc diagnostic: it describes the final model's behaviour and was not used to change the model or the threshold. Any change prompted by these findings would have to be evaluated on a new time period, because the test set can no longer be treated as unseen for that purpose.
+
+The analysis covers two comparisons (false positives against true negatives, and false negatives against true positives) and the model's performance across groups of promised delivery time.
+
+### Confusion counts at the selected threshold (0.05844)
+
+The test set contains 18,603 orders, of which 672 (3.61%) were late. The confusion matrix at the selected threshold produced the following counts.
+
+||Actually late|Actually on time|
+|-|-:|-:|
+|**Flagged**|485 (true positives)|12,013 (false positives)|
+|**Not flagged**|187 (false negatives)|5,918 (true negatives)|
+
+Of the 12,498 orders flagged, 96.1% were false positives. Because the threshold flagged two-thirds of all orders, the false-positive group is very large and partly reflects the calibration problem described in Section 7, not only errors in the ranking.
+
+### 8.1 False positives vs true negatives
+
+False positives are orders the model flagged as potentially late that were delivered on time. True negatives are on-time orders the model correctly left unflagged. Comparing the two shows which characteristics push the model to flag an order that turns out to be on time.
+
+|Feature|False positives|True negatives|
+|-|-:|-:|
+|Promised days|20.66|23.95|
+|Distance (km)|698.33|323.05|
+|Total freight|28.15|18.49|
+|Total price|153.66|103.76|
+|Total weight (g)|2,328.21|1,499.65|
+|Number of items|1.111|1.186|
+|Number of sellers|1.001|1.053|
+|Missing weight (%)|0.0333|0.0338|
+
+False positives had shorter promised delivery times, longer delivery distances, higher freight costs, higher order values and greater product weights than true negatives. The difference was largest for distance, which averaged about 698 km among false positives and 323 km among true negatives.
+
+The number of items and the number of sellers were slightly lower among false positives, and the share of orders with missing weight was almost identical in the two groups (a handful of orders in each).
+
+These findings suggest that the model raises most of its false alerts on on-time orders that look demanding to deliver, particularly those with long distances and high freight costs. This is a business cost, because those orders would be upgraded to premium shipping unnecessarily.
+
+### 8.2 False negatives vs true positives
+
+False negatives are late orders the model failed to flag. True positives are late orders it caught. Comparing the two shows which characteristics make the model miss a late order.
+
+|Feature|False negatives|True positives|
+|-|-:|-:|
+|Promised days|9.68|14.60|
+|Distance (km)|88.56|646.45|
+|Total freight|9.84|27.25|
+|Total price|61.43|185.87|
+|Total weight (g)|847.94|2,936.47|
+|Number of items|1.0267|1.1319|
+|Number of sellers|1.00|1.00|
+|Missing weight (%)|0|0|
+
+False negatives had much shorter promised delivery times, much shorter distances, lower freight costs, lower order values and lighter products than true positives. The average distance was about 89 km for false negatives and 646 km for true positives, and the average weight was about 848 g against 2,936 g.
+
+The average number of sellers was 1.00 in both groups, indicating little difference between them and none had a missing weight, and the number of items was similar.
+
+The model therefore catches late orders that involve long distances and high delivery costs far better than late orders that are short-distance and low-cost.
+
+### 8.3 Performance by promised delivery time
+
+The test set was divided into four promised-delivery groups. The first group (3 to 10 days, inclusive) contains 2,901 orders, which is 15.59% of the test set.
+
+|Promised delivery time|Orders|Actually late|Late rate|Recall|Late orders missed|Share of all missed|
+|-|-:|-:|-:|-:|-:|-:|
+|3 to 10 days|2,901|336|11.58%|58.63%|139|74.3%|
+|11 to 20 days|6,386|187|2.93%|83.96%|30|16.0%|
+|21 to 30 days|5,788|124|2.14%|93.55%|8|4.3%|
+|Above 30 days|3,528|25|0.71%|60.00%|10|5.3%|
+|**Total**|**18,603**|**672**|**3.61%**|**72.17%**|**187**|**100%**|
+
+In the test period the late rate fell steadily as the promise got longer: 11.58% for 3 to 10 days, 2.93% for 11 to 20, 2.14% for 21 to 30 and 0.71% above 30.
+
+The model did not perform equally well across the groups. Recall was lowest among orders promised in 3 to 10 days (58.63%), against 83.96% and 93.55% in the next two groups. The above-30-day group also had a recall of 60%, but that rests on only 25 late orders (15 caught), so it should be interpreted with caution.
+
+The 3-to-10-day group holds half of all late orders (336 of 672, 50.0%), so it naturally contributes many of the misses. However, it accounts for 74.3% of all 187 false negatives (139 missed orders), well above its 50% share of late orders. Its low recall is therefore a real weakness and not only a consequence of its size.
+
+### 8.4 Overall interpretation and business implications
+
+The model's errors are not spread evenly across order characteristics. It is better at identifying late deliveries involving long distances, high freight costs and heavy products, but it raises many false alerts on on-time orders with those same characteristics. It also misses a large share of late orders that are short-distance and low-cost.
+
+The most important finding is the weak recall among orders promised in 3 to 10 days. This group had the highest late rate (11.58%) and half of all late orders, yet the model missed 41% of its late orders, and these misses make up about three-quarters of all missed late orders.
+
+For the intended use, upgrading flagged orders to expedited shipping, a missed late order is a lost chance to prevent or reduce a delay, and a false positive is an unnecessary premium shipping cost. The model faces two operational challenges: it flags a large proportion of on-time orders, creating potentially unnecessary intervention costs, while still missing a substantial share of late orders: it flags two-thirds of all orders and still misses the short-promise orders where lateness is most common.
+
+The pattern also suggests that distance, freight cost and product characteristics alone are not enough to identify all late deliveries. Other factors not captured in the available features may drive delays, especially for short-distance, short-promise orders. This is a hypothesis for further work, not a finding.
+
+### 8.5 Limitations of this analysis
+
+* **Descriptive only.** The comparisons do not show that any feature caused the errors.
+* **Overlapping features.** Distance, freight, weight and price are correlated and partly measure the same thing.
+* **Group means.** Price, freight, weight and distance are right-skewed, so group means are pulled up by a few large orders. Group medians would be a more robust comparison.
+* **One test period.** The three test months had a low late rate (3.6%) and a shifted mix of promised delivery times, so the patterns may not generalize to other periods.
+* **A threshold that did not transfer.** Because the selected threshold flagged 67% of test orders, the false-positive and false-negative groups reflect the calibration shift as well as the model's ranking.
+* **Small late counts.** Some groups (for example, orders promised above 30 days) contain very few late orders.
+
+
+
+## 9\. Limitations
 
 1. **Shift and base rate:** the test late rate (3.6%) was much lower than the pooled validation rate (8.3%), and the input mix changed.
 2. **Undelivered orders:** orders without an observed outcome were excluded and are concentrated in the latest months, so the test late rate may be understated.
@@ -153,12 +254,12 @@ This analysis is descriptive. It points to the shift but does not prove it is th
 9. **Untested cost assumption:** the cost of a missed late order (lost trust) was assumed and not measured.
 10. **Exploration used all data:** the exploratory analysis included the test period.
 
-## 9\. Recommendations and further work
+## 10\. Recommendations and further work
 
 1. **Do not deploy** this model or its fixed threshold.
 2. **Set the alert level by a flag budget** (the top X% of orders by risk each period) instead of a fixed probability, since the ranking is more stable than the probabilities.
 3. **Recalibrate on recent data** with a chronological validation scheme, and monitor the flag rate and the input distributions (especially promised days) over time.
 4. **Look for stronger signals:** features from seller and carrier history built only from past orders, regional and calendar effects, and a closer study of the months with extreme late rates.
 5. **Measure the real costs** of expedited shipping and of a late delivery, then set the recall floor from them.
-6. **Analyze the errors and feature importance** of the final model (not yet done).
+6. **Add feature importance (for example, permutation importance on the validation folds) to confirm which features the model relies on.**
 
