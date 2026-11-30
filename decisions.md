@@ -1,9 +1,9 @@
 # Decision Log: Olist Late-Delivery Project
 
 Data: Olist Brazilian E-Commerce Public Dataset (Kaggle), CC BY-NC-SA 4.0. Credit: Olist.
-Table: `olist\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\_orders\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\_dataset.csv`, 99,441 rows, one row per `order\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\_id`.
+Table: `olist\\\_dataset.csv`, 99,441 rows, one row per `order\\\_id`.
 
-## 1\. Problem scope (draft, to be completed)
+## 1\. Problem scope 
 
 * Prediction moment: at the time of purchase
 * Target: order arrives late (actual arrival date later than the promised date)
@@ -34,7 +34,7 @@ Table: `olist\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
 
 ## 2\. Which orders get a label
 
-An order can only be labeled late or on time if both dates exist: the actual arrival (`order\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\_delivered\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\_customer\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\_date`) and the promise (`order\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\_estimated\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\_delivery\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\_date`).
+An order can only be labeled late or on time if both dates exist: the actual arrival (`order\\\_delivered\\\_customer\\\_date`) and the promise (`order\\\_estimated\\\_delivery\\\_date`).
 
 |Status|Count|Action|Reason type|Note|
 |-|-|-|-|-|
@@ -59,13 +59,25 @@ An order can only be labeled late or on time if both dates exist: the actual arr
 * **Rates in small groups** (for example multi-seller orders) rest on very few late orders and are unreliable.
 * **Associations, not causes:** The late-rate patterns above are associations. Features such as freight and price may stand in for distance, weight or product type.
 * \- Distance is a straight line between zip-code areas, not the road route, and is approximate for short trips.
+* **Exploration used all data:** the exploratory analysis included the test period; no feature was dropped because of it.
+* **Threshold transfer:** the threshold came from pooled folds with different base rates and was applied to a model trained on more data.
 
-## 4\. Open items
 
-* n\_sellers vs n\_items overlap test (parked)
-* Features from the products table (weight, dimensions, category) and distance via geolocation (zip prefixes need zero-padding to 5 characters)
-* Split strategy (time-based)
-* Baseline model, then real models
+
+
+
+## 4\. Split and modeling decisions
+
+|Decision|Choice|Reason|
+|-|-|-|
+|Split|Time-based: train before 2018-06-01 (77,867 orders), test from 2018-06-01 (18,603 orders)|The model predicts future orders from past ones; a shuffle would use the future to predict the past.|
+|Test set|Locked, used once|Keeps the final score honest.|
+|Validation|5-fold `TimeSeriesSplit` on training data sorted by purchase date|Each fold validates on later data than it trained on.|
+|Preprocessing|Median imputation and scaling inside the pipeline|Anything learned from data is learned from the training part of each fold only.|
+|Validation metric|Average precision divided by the late rate of the same fold|A model with no skill scores 1 on this ratio, so folds with very different late rates are comparable.|
+|Models compared|Logistic regression (mean ratio 1.716) and regularized HistGradientBoosting (1.740)|The gap (+0.024, standard error about 0.062) is within noise, so the models are tied.|
+|Model carried forward|HistGradientBoosting (`max\\\\\\\_depth=3`, `learning\\\\\\\_rate=0.05`, `min\\\\\\\_samples\\\\\\\_leaf=20`, `early\\\\\\\_stopping=False`, `random\\\\\\\_state=42`)|Better in the later folds and able to capture non-linear patterns. This is a practical choice, not a proven win.|
+|Operating point|Proposed 50% recall floor, threshold 0.05844|Marginal precision was 14.35% for the 30% to 50% slice (above the 8.3% no-skill level) and 8.05% for the 50% to 70% slice (below it). To be confirmed with the business.|
 
 
 
@@ -127,4 +139,22 @@ Correlations (Spearman): dist and total\_freight 0.59, dist and total\_price 0.1
 
 Increasing recall from 30% to 50% produces additional alerts with 14.35% marginal precision, above the 8.3% baseline, while increasing recall from 50% to 70% yields only 8.05% below the baseline. A 50% recall floor therefore offers a reasonable balance between detecting late deliveries and avoiding costly false alerts, subject to the business's tolerance for missed late deliveries and alert-inspection
 
+
+
+## 6\. Test outcome
+
+* Average precision 0.0545 against a no-skill level of 0.0361 (ratio 1.51): the ranking holds up modestly.
+* At the validation threshold: recall 72.2%, precision 3.9% (test late rate 3.6%), 67.2% of orders flagged (31.0% in validation). The threshold did not transfer, so the 50% recall floor is **not validated**.
+* Contributing factors found: probabilities that move with the period (mean predicted 5.6% in validation, 9.2% on test), a lower test late rate, and a shift in promised days (under-10-day promises rose from 0.5% to 12.4% of orders).
+* Post-hoc diagnostic (not used to change the result): flagging the top 31% of test orders gave 4.2% precision and 35.9% recall.
+* Conclusion: the model is not ready for deployment. See `reports/findings.md`.
+
+
+
+## 7\. Open items
+
+* Error analysis and feature importance of the final model
+* Seller n\_sellers vs n\_items overlap test (parked)
+* Recalibration on recent data and a flag-budget alert rule
+* Move the feature code into a `src/` folder
 
