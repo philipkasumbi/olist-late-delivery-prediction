@@ -2,6 +2,8 @@
 
 Predicting, at the moment of purchase, which Olist marketplace orders will arrive after their promised delivery date. The project covers the full workflow: problem framing, scoping, leakage-aware feature building, time-ordered validation, a locked test set and an honest evaluation of what held up and what did not.
 
+Status: the analysis is complete as an experiment. The model is not ready for deployment (see below).
+
 ## Result in brief
 
 * 96,470 delivered orders, split by time: 77,867 for training (Sep 2016 to May 2018) and 18,603 for testing (Jun to Aug 2018).
@@ -10,6 +12,7 @@ Predicting, at the moment of purchase, which Olist marketplace orders will arriv
 * A likely cause is a shift in the inputs: orders promised in under 10 days went from 0.5% of training orders to 12.4% of test orders.
 * A plausible contributor is a shift in the inputs: orders promised in 3 to 10 days rose from 1.3% of training orders to 15.6% of test orders.
 * An error analysis on the test set showed that the model misses late orders most often when the promised delivery time is short: orders promised in 3 to 10 days hold half of all late orders but 74% of the missed ones (recall 58.6% there, against 72.2% overall).
+* Permutation importance on the validation folds shows that the model relies mostly on distance, promised delivery days and freight.
 
 Full write-up: [`Report/findings.md`](Report/findings.md). Every scoping and feature decision is recorded in [`decisions.md`](decisions.md).
 
@@ -17,7 +20,7 @@ Full write-up: [`Report/findings.md`](Report/findings.md). Every scoping and fea
 
 When the model flags an order as likely late, the business upgrades it to expedited shipping at its own expense. A wrong flag wastes the shipping premium, so the goal is the **best precision subject to a minimum recall**, and accuracy is not used (about 93% of orders are on time).
 
-* **Target:** `is\_late`, equal to 1 when the arrival day is later than the promised day.
+* **Target:** `is\\\_late`, equal to 1 when the arrival day is later than the promised day.
 * **Unit of analysis:** one order.
 * **Features (all known at purchase):** promised delivery window, number of items, number of sellers, total price, total freight, total product weight, farthest seller-to-customer distance, and a missing-weight flag.
 
@@ -25,11 +28,11 @@ When the model flags an order as likely late, the business upgrades it to expedi
 
 ```
 notebooks/
-  01\_data\_exploration.ipynb   scope, label, feature building, exploratory analysis
-  02\_modelling.ipynb          split, baseline, models, validation, threshold, test
+  01\\\_data\\\_exploration.ipynb   scope, label, feature building, exploratory analysis
+  02\\\_modelling.ipynb          split, baseline, models, validation, threshold, test
 Report/
   findings.md                 final report
-experiment\_log.md           detailed experiment record
+experiment\\\_log.md           detailed experiment record
 decisions.md                decision log (scope, features, limitations)
 requirements.txt
 data/                         not tracked (see below)
@@ -39,8 +42,8 @@ data/                         not tracked (see below)
 
 1. Download the **Brazilian E-Commerce Public Dataset by Olist** from Kaggle and unzip the CSV files into `data/raw/`. The data is not included in this repository.
 2. Create an environment and install the requirements: `pip install -r requirements.txt`.
-3. Run `notebooks/01\_data\_exploration.ipynb` from top to bottom. It writes the modeling table to `data/processed/`.
-4. Run `notebooks/02\_modelling.ipynb` from top to bottom.
+3. Run `notebooks/01\\\_data\\\_exploration.ipynb` from top to bottom. It writes the modeling table to `data/processed/`.
+4. Run `notebooks/02\\\_modelling.ipynb` from top to bottom.
 
 ## Method highlights
 

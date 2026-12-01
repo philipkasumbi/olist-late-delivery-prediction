@@ -12,6 +12,7 @@
 * At the validation threshold, however, the model flagged **67%** of test orders and reached only **3.9% precision** against a test late rate of 3.6%. A fixed probability threshold did not transfer.
 * A plausible contributor is a shift in the inputs: orders promised in 3 to 10 days rose from 1.3% of training orders to 15.6% of test orders, and these orders had the highest late rate in the test period (11.6%).
 * An error analysis showed that the model misses late orders most often when the promised time is short: the 3-to-10-day group holds half of all late test orders but 74% of the missed ones.
+* Permutation importance on the validation folds shows that the model relies mostly on distance, promised delivery days and freight; the other five features contribute very little.
 
 **Recommendation.** Do not deploy. The next steps are better features, recalibration on recent data, and choosing the alert level by a flag budget (for example, the top X% of orders by risk) instead of a fixed probability.
 
@@ -30,7 +31,7 @@ Because wrong flags cost money, the evaluation target is the **best precision su
 
 **Unit of analysis.** One order.
 
-**Target.** `is\_late` is 1 if the arrival day is later than the promised day, and 0 otherwise. An arrival on the promised day counts as on time, because the customer was promised a date, not a time.
+**Target.** `is\\\_late` is 1 if the arrival day is later than the promised day, and 0 otherwise. An arrival on the promised day counts as on time, because the customer was promised a date, not a time.
 
 **Scope.** 96,470 orders have a labelable outcome: delivered orders with a recorded arrival date. The other 2,971 were excluded and every count was reconciled:
 
@@ -45,14 +46,14 @@ Because wrong flags cost money, the evaluation target is the **best precision su
 
 |Feature|Description|
 |-|-|
-|`promised\_days`|Promised delivery date minus purchase date, in days|
-|`n\_items`|Number of items in the order|
-|`n\_sellers`|Number of distinct sellers in the order|
-|`total\_freight`|Sum of freight charges|
-|`total\_price`|Sum of item prices|
-|`total\_weight\_g`|Sum of product weights (NaN when any weight is missing or zero; 22 orders)|
+|`promised\\\_days`|Promised delivery date minus purchase date, in days|
+|`n\\\_items`|Number of items in the order|
+|`n\\\_sellers`|Number of distinct sellers in the order|
+|`total\\\_freight`|Sum of freight charges|
+|`total\\\_price`|Sum of item prices|
+|`total\\\_weight\\\_g`|Sum of product weights (NaN when any weight is missing or zero; 22 orders)|
 |`dist`|Farthest seller-to-customer straight-line distance in km, from zip-code coordinates (NaN for 480 orders); called `dist` in the notebooks|
-|`weight\_missing`|True when any item in the order has an unknown weight|
+|`weight\\\_missing`|True when any item in the order has an unknown weight|
 
 Columns that only exist after purchase (approval time, carrier date, delivery date, order status) were excluded because they would leak the outcome.
 
@@ -88,7 +89,7 @@ These are associations, not causes. The exploration used all 96,470 labelable or
 |5|2.518|2.571|
 |**Mean**|**1.716**|**1.740**|
 
-The boosting model used `max\_depth=3`, `learning\_rate=0.05`, `min\_samples\_leaf=20`, `early\_stopping=False` and `random\_state=42`. The unregularized default scored 1.59.
+The boosting model used `max\\\_depth=3`, `learning\\\_rate=0.05`, `min\\\_samples\\\_leaf=20`, `early\\\_stopping=False` and `random\\\_state=42`. The unregularized default scored 1.59.
 
 **Model comparison.** The mean paired difference (boosting minus logistic regression) was +0.024, with a sample standard deviation of about 0.140 and a standard error of about 0.062. The gap is well inside two standard errors (about 0.125), so the models are tied. Gradient boosting was carried forward because of its later-fold performance and its ability to capture non-linear patterns such as the promised-days shape. In the logistic regression, distance had the largest positive standardized coefficient (+0.469) and promised days the largest negative one (-0.457). These describe associations within the fitted model and are not causal effects.
 
@@ -101,6 +102,53 @@ The boosting model used `max\_depth=3`, `learning\_rate=0.05`, `min\_samples\_le
 |70%|11.21%|0.0441|
 
 The extra alerts needed to move from 30% to 50% recall had a marginal precision of 14.35%, above the 8.3% no-skill level. Moving from 50% to 70% added alerts with 8.05% precision, slightly below it. A **50% recall floor** was therefore proposed, subject to business confirmation.
+
+
+
+**Feature importance**
+
+
+
+Permutation importance was computed on the validation part of each of the five time-ordered folds, using a fresh copy of the tuned gradient-boosting model fitted on that fold's training part. For each feature, its values were shuffled 10 times while the fitted model and the other features stayed unchanged, and importance is the resulting drop in average precision. The test set was not used.
+
+
+
+Feature	Mean importance	Std. across folds
+
+|Feature|Mean importance	|Std across folds|
+|-|-|-|
+|dist|0.0381|0.0211|
+|promised\_days|0.0208|0.0164|
+|total\_freight|0.0171|0.0128|
+|n\_items|0.0018|0.0016|
+|<br />total\_price|0.0017|0.0011|
+|n\_sellers|0.0016|0.0006|
+|total\_weight\_g|0.0011|0.0016|
+|weight\_missing|0.0000|0.000|
+
+
+
+
+
+Distance had the highest mean importance, followed by promised delivery days and total freight. The remaining features were far smaller (0.002 or less), and weight\_missing had zero importance in every fold, which is expected for a flag that is true for only about 22 orders (0.02%).
+
+
+
+How far the ranking can be trusted:
+
+
+
+The fold-to-fold standard deviation is 55% to 79% of the mean for the top three features, so their order relative to each other is not established. What is reasonably clear is that the three stand apart from the other five.
+
+The four small non-zero importances (0.001 to 0.002) are too close to rank, and most are about the size of their own standard deviations.
+
+Importance is measured in average precision, which scales with each fold's late rate (3.4% to 17.4%), and the training set grows from fold to fold. Both contribute to the spread across folds.
+
+Correlated features share credit. Distance, freight, price and weight overlap (Spearman correlations of 0.47 to 0.59 among several pairs), so a low importance for price or weight does not mean they carry no information on their own.
+
+
+
+The ranking agrees with the exploration (distance and freight showed the steepest late-rate gradients) and with the logistic regression coefficients (distance +0.469, promised days -0.457). These results describe the model's reliance on features, not causal effects. One untested hypothesis links this to the error analysis: a model that leans mostly on distance may under-score short-distance late orders, which are the ones it misses most.
 
 ## 6\. Test results
 
