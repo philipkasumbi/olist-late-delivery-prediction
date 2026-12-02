@@ -20,7 +20,7 @@ Full write-up: [`Report/findings.md`](Report/findings.md). Every scoping and fea
 
 When the model flags an order as likely late, the business upgrades it to expedited shipping at its own expense. A wrong flag wastes the shipping premium, so the goal is the **best precision subject to a minimum recall**, and accuracy is not used (about 93% of orders are on time).
 
-* **Target:** `is\\\_late`, equal to 1 when the arrival day is later than the promised day.
+* **Target:** `is\\\\\\\_late`, equal to 1 when the arrival day is later than the promised day.
 * **Unit of analysis:** one order.
 * **Features (all known at purchase):** promised delivery window, number of items, number of sellers, total price, total freight, total product weight, farthest seller-to-customer distance, and a missing-weight flag.
 
@@ -28,11 +28,15 @@ When the model flags an order as likely late, the business upgrades it to expedi
 
 ```
 notebooks/
-  01\\\_data\\\_exploration.ipynb   scope, label, feature building, exploratory analysis
-  02\\\_modelling.ipynb          split, baseline, models, validation, threshold, test
+  01\\\\\\\_data\\\\\\\_exploration.ipynb   scope, label, feature building, exploratory analysis
+  02\\\\\\\_modelling.ipynb          split, baseline, models, validation, threshold, test
+
+src/
+
+&#x20; features.py                 label logic (make\_is\_late)
 Report/
   findings.md                 final report
-experiment\\\_log.md           detailed experiment record
+experiment\\\\\\\_log.md           detailed experiment record
 decisions.md                decision log (scope, features, limitations)
 requirements.txt
 data/                         not tracked (see below)
@@ -42,8 +46,9 @@ data/                         not tracked (see below)
 
 1. Download the **Brazilian E-Commerce Public Dataset by Olist** from Kaggle and unzip the CSV files into `data/raw/`. The data is not included in this repository.
 2. Create an environment and install the requirements: `pip install -r requirements.txt`.
-3. Run `notebooks/01\\\_data\\\_exploration.ipynb` from top to bottom. It writes the modeling table to `data/processed/`.
-4. Run `notebooks/02\\\_modelling.ipynb` from top to bottom.
+3. Run `notebooks/01\\\\\\\_data\\\\\\\_exploration.ipynb` from top to bottom. It writes the modeling table to `data/processed/`.
+4. Run `notebooks/02\\\\\\\_modelling.ipynb` from top to bottom.
+5. Run pytest from the project root to check the label logic.
 
 ## Method highlights
 
