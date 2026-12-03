@@ -1,7 +1,7 @@
 # Decision Log: Olist Late-Delivery Project
 
 Data: Olist Brazilian E-Commerce Public Dataset (Kaggle), CC BY-NC-SA 4.0. Credit: Olist.
-Table: `olist\\\\\\\_dataset.csv`, 99,441 rows, one row per `order\\\\\\\_id`.
+Table: `olist_dataset.csv`, 99,441 rows, one row per `order_id`.
 
 ## 1\. Problem scope
 
@@ -35,7 +35,7 @@ Table: `olist\\\\\\\_dataset.csv`, 99,441 rows, one row per `order\\\\\\\_id`.
 
 ## 2\. Which orders get a label
 
-An order can only be labeled late or on time if both dates exist: the actual arrival (`order\\\\\\\_delivered\\\\\\\_customer\\\\\\\_date`) and the promise (`order\\\\\\\_estimated\\\\\\\_delivery\\\\\\\_date`).
+An order can only be labeled late or on time if both dates exist: the actual arrival (`order_delivered_customer_date`) and the promise (`order_estimated_delivery_date`).
 
 |Status|Count|Action|Reason type|Note|
 |-|-|-|-|-|
@@ -77,7 +77,7 @@ An order can only be labeled late or on time if both dates exist: the actual arr
 |Preprocessing|Median imputation and scaling inside the pipeline|Anything learned from data is learned from the training part of each fold only.|
 |Validation metric|Average precision divided by the late rate of the same fold|A model with no skill scores 1 on this ratio, so folds with very different late rates are comparable.|
 |Models compared|Logistic regression (mean ratio 1.716) and regularized HistGradientBoosting (1.740)|The gap (+0.024, standard error about 0.062) is within noise, so the models are tied.|
-|Model carried forward|HistGradientBoosting (`max\\\\\\\\\\\\\\\_depth=3`, `learning\\\\\\\\\\\\\\\_rate=0.05`, `min\\\\\\\\\\\\\\\_samples\\\\\\\\\\\\\\\_leaf=20`, `early\\\\\\\\\\\\\\\_stopping=False`, `random\\\\\\\\\\\\\\\_state=42`)|Better in the later folds and able to capture non-linear patterns. This is a practical choice, not a proven win.|
+|Model carried forward|HistGradientBoosting (`max_depth=3`, `learning_rate=0.05`, `min_samples_leaf=20`, `early_stopping=False`, `random_state=42`)|Better in the later folds and able to capture non-linear patterns. This is a practical choice, not a proven win.|
 |Operating point|Proposed 50% recall floor, threshold 0.05844|Marginal precision was 14.35% for the 30% to 50% slice (above the 8.3% no-skill level) and 8.05% for the 50% to 70% slice (below it). To be confirmed with the business.|
 
 
@@ -86,23 +86,23 @@ An order can only be labeled late or on time if both dates exist: the actual arr
 
 ## 5\. Features
 
-* \- promised\_days (estimated delivery date minus purchase date, in days): safe at purchase time. Weak on its own, with signal at the extremes (10.4% late under 10 days, 2.25% at 40+, against 6.8% overall). Kept as a candidate. Details: notebooks/01\_data\_exploration.ipynb.
+* \- promised_days (estimated delivery date minus purchase date, in days): safe at purchase time. Weak on its own, with signal at the extremes (10.4% late under 10 days, 2.25% at 40+, against 6.8% overall). Kept as a candidate. Details: notebooks/01_data_exploration.ipynb.
 
 
 
 |Feature|Source|Safe at purchase?|Late-rate finding|Status|
 |-|-|-|-|-|
-|promised\_days|derived (estimated delivery date minus purchase date)|Yes|10.4% late under 10 days, 2.25% at 40+ days, close to 6.8% in the middle|Weak candidate|
-|n\_items|order\_items|Yes|6.9% for 1 item, about 5% for 2+ items|Weak candidate|
-|n\_sellers|order\_items|Yes|About 1% for 2+ sellers, but only about 13 late orders|Weak candidate, may overlap with n\_items|
-|total\_freight|order\_items|Yes|Rises steadily across five equal-sized bins, from about 4.4% (lowest fifth) to about 8.1% (highest fifth)|Candidate, strongest so far|
-|total\_price|order\_items|Yes|Rises more weakly, from about 5.9% (lowest fifth) to about 7.5% (highest fifth)|Weak candidate|
-|total\_weight\_g|products via order\_items|Yes|Late rate zigzags between 6.1% and 7.5% across five equal-sized weight bins (lift 0.90 to 1.11 against the 6.8% baseline). The heaviest fifth is highest at 7.5%, but the pattern is not steady.|Weak Candidate|
+|promised_days|derived (estimated delivery date minus purchase date)|Yes|10.4% late under 10 days, 2.25% at 40+ days, close to 6.8% in the middle|Weak candidate|
+|n_items|order_items|Yes|6.9% for 1 item, about 5% for 2+ items|Weak candidate|
+|n_sellers|order_items|Yes|About 1% for 2+ sellers, but only about 13 late orders|Weak candidate, may overlap with n_items|
+|total_freight|order_items|Yes|Rises steadily across five equal-sized bins, from about 4.4% (lowest fifth) to about 8.1% (highest fifth)|Candidate, strongest so far|
+|total_price|order_items|Yes|Rises more weakly, from about 5.9% (lowest fifth) to about 7.5% (highest fifth)|Weak candidate|
+|total_weight_g|products via order_items|Yes|Late rate zigzags between 6.1% and 7.5% across five equal-sized weight bins (lift 0.90 to 1.11 against the 6.8% baseline). The heaviest fifth is highest at 7.5%, but the pattern is not steady.|Weak Candidate|
 |dist|derived (sellers, customers, geolocation)|Yes|Late rate climbs steadily across five equal-sized bins from 4.6%(under 118km) to 9.7%(over 877km); lift 0.67 to 1.43|Strongest Candidate so far|
 
 
 
-Correlations (Spearman): total\_price and total\_freight 0.47, total\_freight and n\_items 0.38, total\_price and n\_items 0.18. No pair is close to a copy, so all are kept for now. Total\_freight mixes weight, package size and distance; the data cannot separate them yet.
+Correlations (Spearman): total_price and total_freight 0.47, total_freight and n_items 0.38, total_price and n_items 0.18. No pair is close to a copy, so all are kept for now. Total_freight mixes weight, package size and distance; the data cannot separate them yet.
 
 
 
@@ -112,11 +112,11 @@ Rule for every feature: check the late rate across its range against the 6.8% ba
 
 
 
-Missing weights: 22 orders had a blank or zero (0 g) product weight, so their weight total was unreliable. Their total\_weight\_g was set to NaN and they carry weight\_missing = True.
+Missing weights: 22 orders had a blank or zero (0 g) product weight, so their weight total was unreliable. Their total_weight_g was set to NaN and they carry weight_missing = True.
 
 
 
-Correlations (Spearman): total\_weight\_g and total\_price 0.54, total\_weight\_g and total\_freight 0.49, total\_price and total\_freight 0.47. All moderate, so all kept for now. Weight and freight are only moderately related, which suggests freight also reflects something else, possibly distance (untested).
+Correlations (Spearman): total_weight_g and total_price 0.54, total_weight_g and total_freight 0.49, total_price and total_freight 0.47. All moderate, so all kept for now. Weight and freight are only moderately related, which suggests freight also reflects something else, possibly distance (untested).
 
 
 
@@ -128,7 +128,7 @@ Distance: straight-line (haversine) km between seller and customer zip-code area
 
 
 
-Correlations (Spearman): dist and total\_freight 0.59, dist and total\_price 0.11, dist and total\_weight\_g 0.03. Distance carries information that weight and price do not, and partly overlaps with freight.
+Correlations (Spearman): dist and total_freight 0.59, dist and total_price 0.11, dist and total_weight_g 0.03. Distance carries information that weight and price do not, and partly overlaps with freight.
 
 
 
@@ -154,8 +154,8 @@ Increasing recall from 30% to 50% produces additional alerts with 14.35% margina
 
 ## 7\. Open items
 
-* Seller n\_sellers vs n\_items overlap test (parked)
+* Seller n_sellers vs n_items overlap test (parked)
 * Recalibration on recent data and a flag-budget alert rule
 * Features aimed at short-promise orders
-* Move the remaining feature code (aggregations, distance) into `src/`; the label function `make\_is\_late` is already there
+* Move the remaining feature code (aggregations, distance) into `src/`; the label function `make_is_late` is already there
 
